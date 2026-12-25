@@ -9,13 +9,13 @@
 *{box-sizing:border-box}body{margin:0;background:#07100c;color:#e6f4e9;font:14px system-ui,-apple-system,sans-serif;min-height:100vh;overflow:hidden}
 header{padding:8px;display:flex;justify-content:center;gap:12px}h1{font-size:18px;margin:0;color:var(--green)}.stats{display:none}.stat{display:none}
 main{width:100vw;height:100vh;margin:0;padding:0;display:block}.toolbar{display:flex;justify-content:center;align-items:center;gap:8px}.hint{color:var(--muted);font-size:12px;text-align:center}button{background:#1c3528;color:#eaffef;border:1px solid #42634d;border-radius:10px;padding:9px 12px;font:inherit;font-weight:650;cursor:pointer}button:active{transform:scale(.98)}button:disabled{opacity:.4}
- .canvas-wrap{border:0;border-radius:0;overflow:hidden;background:#07100c;position:relative;width:100%;height:100%}canvas{display:block;width:100%;height:100%;touch-action:none}
-.stats{justify-content:flex-start}.bottom{grid-template-columns:1fr}canvas{height:58vh;min-height:330px}}
+ .canvas-wrap{border:0;border-radius:0;overflow:hidden;background:#07100c;position:relative;width:100%;height:100%}canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none}
+.stats{justify-content:flex-start}.bottom{grid-template-columns:1fr}canvas{height:100%;min-height:0;max-height:none}
 </style>
 </head>
 <body><main><div class="canvas-wrap"><canvas id="field" aria-label="Fungal growth map"></canvas></div></main><script>
 (()=> {
-const canvas=document.getElementById('field'),ctx=canvas.getContext('2d'),N=15;
+const canvas=document.getElementById('field'),ctx=canvas.getContext('2d'),N=9;
 let cells={},foods=[],nodes={},selected='0,0',stored=5,cap=50,tick=0,logs=[],dragFrom=null;
 const key=(x,y)=>x+','+y,parse=k=>k.split(',').map(Number),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 function fresh(){cells={'0,0':{parent:null,type:'core'}};foods=[];nodes={};selected='0,0';stored=5;cap=50;logs=['Colony established. Find the glowing food clusters!'];for(let i=0;i<15;i++){let x,y,k;do{x=Math.floor(Math.random()*N)-Math.floor(N/2);y=Math.floor(Math.random()*N)-Math.floor(N/2);k=key(x,y)}while(cells[k]||foods.some(f=>f.k===k)||Math.abs(x)+Math.abs(y)<4);foods.push({k,amount:25+Math.floor(Math.random()*26),color:i%3===0?'#ffbf69':i%3===1?'#e98bd5':'#a8e86e'})}save(false);render()}
