@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Fungus ATTACK — Mycelium</title>
+<style>
+:root{color-scheme:dark;--bg:#09120f;--panel:#12211b;--line:#294438;--green:#83e6a0;--muted:#a4b9aa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14251c,#070d0b 65%);color:#e6f4e9;font:14px system-ui,-apple-system,sans-serif;min-height:100vh}
+header{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #243a2e}h1{font-size:19px;margin:0;color:var(--green);letter-spacing:.5px}.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.stat{background:var(--panel);border:1px solid var(--line);padding:6px 9px;border-radius:10px;font-weight:650}
+main{max-width:900px;margin:auto;padding:12px;display:grid;gap:10px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.hint{color:var(--muted);font-size:12px}button{background:#1c3528;color:#eaffef;border:1px solid #42634d;border-radius:10px;padding:9px 12px;font:inherit;font-weight:650;cursor:pointer}button:active{transform:scale(.98)}button:disabled{opacity:.4}
+.canvas-wrap{border:1px solid #294438;border-radius:14px;overflow:hidden;background:#07100c;position:relative}canvas{display:block;width:100%;height:min(66vh,620px);min-height:340px;touch-action:manipulation}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px}.panel{background:#102019;border:1px solid var(--line);border-radius:12px;padding:11px}.panel h2{font-size:13px;color:var(--green);margin:0 0 7px}.panel p{margin:4px 0;color:#d4e6d8}.log{color:var(--muted);font-size:12px;max-height:72px;overflow:auto}
+@media(max-width:500px){header{align-items:flex-start;flex-direction:column}.stats{justify-content:flex-start}.bottom{grid-template-columns:1fr}canvas{height:58vh;min-height:330px}}
+</style>
+</head>
+<body>
+<header><h1>🍄 FUNGUS ATTACK</h1><div class="stats"><div class="stat">Nutrients <span id="nutrients">0</span></div><div class="stat">Network <span id="count">1</span></div><div class="stat">Stored <span id="storage">0/50</span></div></div></header>
+<main>
+<div class="toolbar"><div class="hint" id="hint">Tap a segment, then tap an adjacent cell to grow.</div><div><button id="save">Save</button> <button id="reset">New colony</button></div></div>
+<div class="canvas-wrap"><canvas id="field" aria-label="Fungal growth map"></canvas></div>
+<div class="bottom">
+<section class="panel"><h2>SELECTED STRUCTURE</h2><p id="selected">Core · nutrient storage 0/50</p><p class="hint">Growth costs 1 nutrient per segment. Nutrients trickle in every 2 seconds.</p></section>
+<section class="panel"><h2>COLONY LOG</h2><div class="log" id="log">Colony established. Find the glowing food clusters!</div></section>
+</div>
+</main>
+<script>
+(()=> {
+const canvas=document.getElementById('field'),ctx=canvas.getContext('2d'),N=25;
+let cells={},foods=[],nodes={},selected='0,0',nutrients=0,stored=0,cap=50,tick=0,logs=[];
+const key=(x,y)=>x+','+y,parse=k=>k.split(',').map(Number),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+function fresh(){cells={'0,0':{parent:null,type:'core'}};foods=[];nodes={};selected='0,0';nutrients=0;stored=0;cap=50;logs=['Colony established. Find the glowing food clusters!'];for(let i=0;i<15;i++){let x,y,k;do{x=Math.floor(Math.random()*N)-Math.floor(N/2);y=Math.floor(Math.random()*N)-Math.floor(N/2);k=key(x,y)}while(cells[k]||foods.some(f=>f.k===k)||Math.abs(x)+Math.abs(y)<4);foods.push({k,amount:25+Math.floor(Math.random()*26),color:i%3===0?'#ffbf69':i%3===1?'#e98bd5':'#a8e86e'})}save(false);render()}
+function addLog(s){logs.unshift(s);logs=logs.slice(0,6);document.getElementById('log').innerHTML=logs.map(v=>'• '+v).join('<br>')}
+function getStoredTotal(){return stored+Object.values(nodes).reduce((a,n)=>a+n.stored,0)}
+function harvest(k){const f=foods.find(a=>a.k===k);if(!f)return;delete cells[k].food;cells[k].type='node';nodes[k]={stored:Math.min(f.amount,50),cap:50};nutrients+=Math.max(0,f.amount-50);foods=foods.filter(a=>a.k!==k);addLog('Food reached! New storage node created (+ '+f.amount+' nutrients).');}
+function grow(from,to){if(!cells[from]||cells[to]||nutrients<1)return false;let [x,y]=parse(from),[a,b]=parse(to);if(Math.abs(x-a)+Math.abs(y-b)!==1)return false;nutrients--;cells[to]={parent:from,type:'segment'};selected=to;let f=foods.find(v=>v.k===to);if(f)harvest(to);addLog('Tentacle segment extended.');return true}
+function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);render()}
+function render(){if(!canvas.width)return;const w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N),ox=(w-cell*N)/2,oy=(h-cell*N)/2;ctx.clearRect(0,0,w,h);ctx.fillStyle='#08120d';ctx.fillRect(0,0,w,h);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){let px=ox+x*cell,py=oy+y*cell;ctx.strokeStyle='rgba(96,137,103,.09)';ctx.strokeRect(px,py,cell,cell)}
+function xy(k){let [x,y]=parse(k);return [ox+(x+Math.floor(N/2))*cell+cell/2,oy+(y+Math.floor(N/2))*cell+cell/2]}
+ctx.lineCap='round';ctx.lineJoin='round';
+// draw connections
+for(const [k,c] of Object.entries(cells)){if(c.parent){let [x,y]=xy(k),[px,py]=xy(c.parent);ctx.strokeStyle=c.type==='node'?'#b77a50':'#4eac78';ctx.lineWidth=c.type==='node'?Math.max(4,cell*.35):Math.max(3,cell*.22);ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke()}}
+for(const f of foods){let [x,y]=xy(f.k);ctx.shadowBlur=12;ctx.shadowColor=f.color;ctx.fillStyle=f.color;ctx.beginPath();ctx.arc(x,y,cell*.28,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff4';ctx.lineWidth=1;ctx.stroke()}
+for(const [k,c] of Object.entries(cells)){let [x,y]=xy(k),r=c.type==='core'?cell*.42:c.type==='node'?cell*.36:cell*.22;ctx.shadowBlur=c.type==='core'?18:7;ctx.shadowColor=c.type==='core'?'#a6ffbe':'#64db9b';ctx.fillStyle=c.type==='core'?'#baffc8':c.type==='node'?'#d9a16c':'#69ce91';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;if(k===selected){ctx.strokeStyle='#f5fff7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+3,0,Math.PI*2);ctx.stroke()}}
+document.getElementById('nutrients').textContent=nutrients;document.getElementById('count').textContent=Object.keys(cells).length;document.getElementById('storage').textContent=getStoredTotal()+'/'+(cap+Object.keys(nodes).length*50);let c=cells[selected];document.getElementById('selected').textContent=(c?.type==='core'?'Core':c?.type==='node'?'Storage node':'Tentacle segment')+' · '+(c?.type==='core'?stored+'/'+cap:c?.type==='node'?(nodes[selected]?.stored||0)+'/'+(nodes[selected]?.cap||50):'no storage');document.getElementById('hint').textContent=nutrients>0?'Selected: '+selected+' · tap adjacent cell to extend':'No free nutrients — wait for your colony to produce more.';
+}
+function tap(ev){const r=canvas.getBoundingClientRect(),w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N),ox=(w-cell*N)/2,oy=(h-cell*N)/2;let x=Math.floor((ev.clientX-r.left-ox)/cell)-Math.floor(N/2),y=Math.floor((ev.clientY-r.top-oy)/cell)-Math.floor(N/2);if(Math.abs(x)>=Math.ceil(N/2)||Math.abs(y)>=Math.ceil(N/2))return;let k=key(x,y);if(cells[k]){selected=k;render();return}if(grow(selected,k)){save(false);render()}else if(nutrients<1)addLog('Waiting for nutrients…');else addLog('Choose an empty cell directly next to your selected segment.')}
+canvas.addEventListener('pointerdown',tap);
+function save(show=true){try{localStorage.setItem('fungusAttackSave',JSON.stringify({cells,foods,nodes,selected,nutrients,stored,cap,logs}));if(show)addLog('Colony saved on this device.')}catch(e){if(show)addLog('Save unavailable in this browser.')}render()}
+function load(){try{let s=JSON.parse(localStorage.getItem('fungusAttackSave'));if(s&&s.cells){({cells,foods,nodes,selected,nutrients,stored,cap,logs}=s);return true}}catch(e){}return false}
+document.getElementById('save').onclick=()=>save(true);document.getElementById('reset').onclick=()=>{if(confirm('Start a new fungal colony? This overwrites the saved colony on this device.'))fresh()};
+setInterval(()=>{tick++;let target=stored<cap?'core':Object.keys(nodes).find(k=>nodes[k].stored<nodes[k].cap);if(target==='core')stored=Math.min(cap,stored+1);else if(target)nodes[target].stored=Math.min(nodes[target].cap,nodes[target].stored+1);else if(stored<cap)stored++;nutrients++;render();if(tick%5===0)save(false)},2000);
+window.addEventListener('resize',resize);if(!load())fresh();resize();render();
+})();
+</script>
+</body>
+</html>
