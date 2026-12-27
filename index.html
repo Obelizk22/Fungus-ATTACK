@@ -35,9 +35,29 @@ for(const [k,c] of Object.entries(cells)){let [x,y]=xy(k),r=c.type==='core'?cell
 
 }
 function cellAt(ev){const r=canvas.getBoundingClientRect(),w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N),ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;let x=Math.floor((ev.clientX-r.left-ox)/cell)-Math.floor(N/2),y=Math.floor((ev.clientY-r.top-oy)/cell)-Math.floor(N/2);if(Math.abs(x)>=Math.ceil(N/2)||Math.abs(y)>=Math.ceil(N/2))return null;return key(x,y)}
+function extendToward(target){
+ if(!dragFrom||!target)return false;
+ let changed=false,guard=0;
+ while(dragFrom!==target&&guard++<N*N){
+  const [x,y]=parse(dragFrom),[tx,ty]=parse(target),dx=tx-x,dy=ty-y;
+  if(Math.abs(dx)+Math.abs(dy)===0)break;
+  // Advance one grid cell at a time, so every new tentacle segment stays
+  // connected and has the same one-cell length as in Gravity Frontier.
+  let nx=x,ny=y;
+  if(Math.abs(dx)>=Math.abs(dy)&&dx!==0)nx+=Math.sign(dx);
+  else if(dy!==0)ny+=Math.sign(dy);
+  else if(dx!==0)nx+=Math.sign(dx);
+  const next=key(nx,ny);
+  if(cells[next]||!grow(dragFrom,next))break;
+  dragFrom=next;changed=true;
+ }
+ if(changed){save(false);render()}
+ return changed;
+}
 canvas.addEventListener('pointerdown',ev=>{const k=cellAt(ev);canvas.setPointerCapture(ev.pointerId);if(k&&cells[k]){dragFrom=k;panStart=null;selected=k;render()}else{dragFrom=null;panStart={x:ev.clientX,y:ev.clientY,px:panX,py:panY}}});
-canvas.addEventListener('pointermove',ev=>{if(panStart){panX=panStart.px+(ev.clientX-panStart.x);panY=panStart.py+(ev.clientY-panStart.y);render()}});
-canvas.addEventListener('pointerup',ev=>{if(panStart){panStart=null;return}if(!dragFrom)return;const from=dragFrom,to=cellAt(ev);dragFrom=null;if(to&&grow(from,to)){save(false);render()}else render()});canvas.addEventListener('pointercancel',()=>{dragFrom=null;panStart=null});
+canvas.addEventListener('pointermove',ev=>{if(panStart){panX=panStart.px+(ev.clientX-panStart.x);panY=panStart.py+(ev.clientY-panStart.y);render()}else if(dragFrom){extendToward(cellAt(ev))}});
+canvas.addEventListener('pointerup',ev=>{if(panStart){panStart=null;return}if(dragFrom){extendToward(cellAt(ev));dragFrom=null;render()}});
+canvas.addEventListener('pointercancel',()=>{dragFrom=null;panStart=null});
 function save(show=true){try{localStorage.setItem('fungusAttackSave',JSON.stringify({cells,foods,nodes,selected,stored,cap,logs}));}catch(e){}render()}
 function load(){try{let s=JSON.parse(localStorage.getItem('fungusAttackSave'));if(s&&s.cells){({cells,foods,nodes,selected,stored,cap,logs}=s);stored=stored||0;return true}}catch(e){}return false}
 
