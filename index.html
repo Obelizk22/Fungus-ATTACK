@@ -28,7 +28,7 @@ function getStoredTotal(){return stored+Object.values(nodes).reduce((a,n)=>a+n.s
 function harvest(k){const f=foods.find(a=>a.k===k);if(!f)return;delete cells[k].food;cells[k].type='node';nodes[k]={stored:Math.min(f.amount,50),cap:50};foods=foods.filter(a=>a.k!==k);addLog('Food reached! New storage node created (+ '+f.amount+' nutrients).');}
 function spendOne(){if(stored>0){stored--;return true}for(const k of Object.keys(nodes)){if(nodes[k].stored>0){nodes[k].stored--;return true}}return false}
 function grow(from,to){if(!cells[from]||cells[to])return false;let [x,y]=parse(from),[a,b]=parse(to);if(Math.abs(x-a)+Math.abs(y-b)!==1||!spendOne())return false;cells[to]={parent:from,type:'segment'};selected=to;let f=foods.find(v=>v.k===to);if(f)harvest(to);return true}
-function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);render()}
+function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,3);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);render()}
 function render(){if(!canvas.width)return;const w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N)*zoom,ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;ctx.clearRect(0,0,w,h);ctx.fillStyle='#08120d';ctx.fillRect(0,0,w,h);
 function xy(k){let [x,y]=parse(k);return [ox+(x+Math.floor(N/2))*cell+cell/2,oy+(y+Math.floor(N/2))*cell+cell/2]}
 ctx.lineCap='round';ctx.lineJoin='round';
