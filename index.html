@@ -10,13 +10,17 @@
 header{padding:8px;display:flex;justify-content:center;gap:12px}h1{font-size:18px;margin:0;color:var(--green)}.stats{display:none}.stat{display:none}
 main{width:100vw;height:100vh;margin:0;padding:0;display:block}.toolbar{display:flex;justify-content:center;align-items:center;gap:8px}.hint{color:var(--muted);font-size:12px;text-align:center}button{background:#1c3528;color:#eaffef;border:1px solid #42634d;border-radius:10px;padding:9px 12px;font:inherit;font-weight:650;cursor:pointer}button:active{transform:scale(.98)}button:disabled{opacity:.4}
  .canvas-wrap{border:0;border-radius:0;overflow:hidden;background:#07100c;position:relative;width:100%;height:100%}canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none}
+.zoom-ui{position:fixed;right:14px;bottom:18px;z-index:5;display:flex;gap:10px;align-items:center}
+.zoom-ui button{width:52px;height:52px;padding:0;border-radius:14px;background:rgba(19,43,29,.94);border:2px solid #6ca77c;font-size:30px;line-height:1;color:#eaffef;box-shadow:0 3px 12px #0008}
+.zoom-ui span{min-width:58px;text-align:center;font-size:15px;font-weight:700;color:#eaffef;background:#0b1b12dd;border-radius:10px;padding:9px 7px}
+@media(min-width:700px){.zoom-ui button{width:60px;height:60px;font-size:34px}.zoom-ui span{font-size:17px}}
 .stats{justify-content:flex-start}.bottom{grid-template-columns:1fr}canvas{height:100%;min-height:0;max-height:none}
 </style>
 </head>
-<body><main><div class="canvas-wrap"><canvas id="field" aria-label="Fungal growth map"></canvas></div></main><script>
+<body><main><div class="canvas-wrap"><canvas id="field" aria-label="Fungal growth map"></canvas></div></main><div class="zoom-ui" aria-label="Map zoom controls"><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">65%</span><button id="zoomIn" aria-label="Zoom in">+</button></div><script>
 (()=> {
 const canvas=document.getElementById('field'),ctx=canvas.getContext('2d'),N=15;
-let cells={},foods=[],nodes={},selected='0,0',stored=5,cap=50,tick=0,logs=[],dragFrom=null,panX=0,panY=0,panStart=null;
+let cells={},foods=[],nodes={},selected='0,0',stored=5,cap=50,tick=0,logs=[],dragFrom=null,panX=0,panY=0,panStart=null,zoom=.65;
 const key=(x,y)=>x+','+y,parse=k=>k.split(',').map(Number),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 function fresh(){cells={'0,0':{parent:null,type:'core'}};foods=[];nodes={};selected='0,0';stored=5;cap=50;logs=['Colony established. Find the glowing food clusters!'];for(let i=0;i<15;i++){let x,y,k;do{x=Math.floor(Math.random()*N)-Math.floor(N/2);y=Math.floor(Math.random()*N)-Math.floor(N/2);k=key(x,y)}while(cells[k]||foods.some(f=>f.k===k)||Math.abs(x)+Math.abs(y)<4);foods.push({k,amount:25+Math.floor(Math.random()*26),color:i%3===0?'#ffbf69':i%3===1?'#e98bd5':'#a8e86e'})}save(false);render()}
 function addLog(s){logs.unshift(s);logs=logs.slice(0,6);document.getElementById('log').innerHTML=logs.map(v=>'• '+v).join('<br>')}
@@ -25,7 +29,7 @@ function harvest(k){const f=foods.find(a=>a.k===k);if(!f)return;delete cells[k].
 function spendOne(){if(stored>0){stored--;return true}for(const k of Object.keys(nodes)){if(nodes[k].stored>0){nodes[k].stored--;return true}}return false}
 function grow(from,to){if(!cells[from]||cells[to])return false;let [x,y]=parse(from),[a,b]=parse(to);if(Math.abs(x-a)+Math.abs(y-b)!==1||!spendOne())return false;cells[to]={parent:from,type:'segment'};selected=to;let f=foods.find(v=>v.k===to);if(f)harvest(to);return true}
 function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);render()}
-function render(){if(!canvas.width)return;const w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N),ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;ctx.clearRect(0,0,w,h);ctx.fillStyle='#08120d';ctx.fillRect(0,0,w,h);
+function render(){if(!canvas.width)return;const w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N)*zoom,ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;ctx.clearRect(0,0,w,h);ctx.fillStyle='#08120d';ctx.fillRect(0,0,w,h);
 function xy(k){let [x,y]=parse(k);return [ox+(x+Math.floor(N/2))*cell+cell/2,oy+(y+Math.floor(N/2))*cell+cell/2]}
 ctx.lineCap='round';ctx.lineJoin='round';
 // draw connections
@@ -34,7 +38,7 @@ for(const f of foods){let [x,y]=xy(f.k);ctx.shadowBlur=12;ctx.shadowColor=f.colo
 for(const [k,c] of Object.entries(cells)){let [x,y]=xy(k),r=c.type==='core'?cell*.92:c.type==='node'?cell*.82:cell*.62;ctx.shadowBlur=c.type==='core'?18:7;ctx.shadowColor=c.type==='core'?'#a6ffbe':'#64db9b';ctx.fillStyle=c.type==='core'?'#baffc8':c.type==='node'?'#d9a16c':'#69ce91';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;if(k===selected){ctx.strokeStyle='#f5fff7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+3,0,Math.PI*2);ctx.stroke()}if(c.type==='core'||c.type==='node'){const amount=c.type==='core'?stored:(nodes[k]?.stored||0);ctx.font='bold '+Math.max(14,cell*.58)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const label=String(amount),tw=ctx.measureText(label).width+10,th=Math.max(20,cell*.48),ly=y-r-th*.72;ctx.fillStyle='rgba(4,12,8,.88)';ctx.beginPath();ctx.roundRect(x-tw/2,ly-th/2,tw,th,6);ctx.fill();ctx.strokeStyle=c.type==='core'?'#9affb6':'#e2b27f';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#f0fff3';ctx.fillText(label,x,ly)}}
 
 }
-function cellAt(ev){const r=canvas.getBoundingClientRect(),w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N),ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;let x=Math.floor((ev.clientX-r.left-ox)/cell)-Math.floor(N/2),y=Math.floor((ev.clientY-r.top-oy)/cell)-Math.floor(N/2);if(Math.abs(x)>=Math.ceil(N/2)||Math.abs(y)>=Math.ceil(N/2))return null;return key(x,y)}
+function cellAt(ev){const r=canvas.getBoundingClientRect(),w=canvas.clientWidth,h=canvas.clientHeight,cell=Math.min(w/N,h/N)*zoom,ox=(w-cell*N)/2+panX,oy=(h-cell*N)/2+panY;let x=Math.floor((ev.clientX-r.left-ox)/cell)-Math.floor(N/2),y=Math.floor((ev.clientY-r.top-oy)/cell)-Math.floor(N/2);if(Math.abs(x)>=Math.ceil(N/2)||Math.abs(y)>=Math.ceil(N/2))return null;return key(x,y)}
 function extendToward(target){
  if(!dragFrom||!target)return false;
  let changed=false,guard=0;
@@ -58,6 +62,9 @@ canvas.addEventListener('pointerdown',ev=>{const k=cellAt(ev);canvas.setPointerC
 canvas.addEventListener('pointermove',ev=>{if(panStart){panX=panStart.px+(ev.clientX-panStart.x);panY=panStart.py+(ev.clientY-panStart.y);render()}else if(dragFrom){extendToward(cellAt(ev))}});
 canvas.addEventListener('pointerup',ev=>{if(panStart){panStart=null;return}if(dragFrom){extendToward(cellAt(ev));dragFrom=null;render()}});
 canvas.addEventListener('pointercancel',()=>{dragFrom=null;panStart=null});
+function setZoom(next){zoom=Math.max(.35,Math.min(2.5,next));document.getElementById('zoomLabel').textContent=Math.round(zoom*100)+'%';render()}
+document.getElementById('zoomIn').addEventListener('click',()=>setZoom(zoom+.15));
+document.getElementById('zoomOut').addEventListener('click',()=>setZoom(zoom-.15));
 function save(show=true){try{localStorage.setItem('fungusAttackSave',JSON.stringify({cells,foods,nodes,selected,stored,cap,logs}));}catch(e){}render()}
 function load(){try{let s=JSON.parse(localStorage.getItem('fungusAttackSave'));if(s&&s.cells){({cells,foods,nodes,selected,stored,cap,logs}=s);stored=stored||0;return true}}catch(e){}return false}
 
