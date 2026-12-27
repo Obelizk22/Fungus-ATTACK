@@ -20,7 +20,7 @@ main{width:100vw;height:100vh;margin:0;padding:0;display:block}.toolbar{display:
 <body><main><div class="canvas-wrap"><canvas id="field" aria-label="Fungal growth map"></canvas></div></main><div class="zoom-ui" aria-label="Map zoom controls"><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">65%</span><button id="zoomIn" aria-label="Zoom in">+</button></div><script>
 (()=> {
 const canvas=document.getElementById('field'),ctx=canvas.getContext('2d'),N=15;
-let cells={},foods=[],nodes={},selected='0,0',stored=5,cap=50,tick=0,logs=[],dragFrom=null,panX=0,panY=0,panStart=null,zoom=.65;
+let cells={},foods=[],nodes={},selected='0,0',stored=5,cap=50,tick=0,logs=[],dragFrom=null,panX=0,panY=0,panStart=null,zoom=.65,pinchStart=null;
 const key=(x,y)=>x+','+y,parse=k=>k.split(',').map(Number),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 function fresh(){cells={'0,0':{parent:null,type:'core'}};foods=[];nodes={};selected='0,0';stored=5;cap=50;logs=['Colony established. Find the glowing food clusters!'];for(let i=0;i<15;i++){let x,y,k;do{x=Math.floor(Math.random()*N)-Math.floor(N/2);y=Math.floor(Math.random()*N)-Math.floor(N/2);k=key(x,y)}while(cells[k]||foods.some(f=>f.k===k)||Math.abs(x)+Math.abs(y)<4);foods.push({k,amount:25+Math.floor(Math.random()*26),color:i%3===0?'#ffbf69':i%3===1?'#e98bd5':'#a8e86e'})}save(false);render()}
 function addLog(s){logs.unshift(s);logs=logs.slice(0,6);document.getElementById('log').innerHTML=logs.map(v=>'• '+v).join('<br>')}
@@ -58,10 +58,39 @@ function extendToward(target){
  if(changed){save(false);render()}
  return changed;
 }
-canvas.addEventListener('pointerdown',ev=>{const k=cellAt(ev);canvas.setPointerCapture(ev.pointerId);if(k&&cells[k]){dragFrom=k;panStart=null;selected=k;render()}else{dragFrom=null;panStart={x:ev.clientX,y:ev.clientY,px:panX,py:panY}}});
-canvas.addEventListener('pointermove',ev=>{if(panStart){panX=panStart.px+(ev.clientX-panStart.x);panY=panStart.py+(ev.clientY-panStart.y);render()}else if(dragFrom){extendToward(cellAt(ev))}});
-canvas.addEventListener('pointerup',ev=>{if(panStart){panStart=null;return}if(dragFrom){extendToward(cellAt(ev));dragFrom=null;render()}});
-canvas.addEventListener('pointercancel',()=>{dragFrom=null;panStart=null});
+const activePointers=new Map();
+function pointerDistance(){const pts=[...activePointers.values()];return pts.length>=2?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y):0}
+canvas.addEventListener('pointerdown',ev=>{
+ activePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+ if(activePointers.size>=2){
+  dragFrom=null;panStart=null;
+  pinchStart={distance:pointerDistance(),zoom,panX,panY};
+  if(canvas.setPointerCapture)try{canvas.setPointerCapture(ev.pointerId)}catch(e){}
+  return;
+ }
+ const k=cellAt(ev);canvas.setPointerCapture(ev.pointerId);
+ if(k&&cells[k]){dragFrom=k;panStart=null;selected=k;render()}
+ else{dragFrom=null;panStart={x:ev.clientX,y:ev.clientY,px:panX,py:panY}}
+});
+canvas.addEventListener('pointermove',ev=>{
+ if(activePointers.has(ev.pointerId))activePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+ if(activePointers.size>=2&&pinchStart){
+  const d=pointerDistance();
+  if(d>0&&pinchStart.distance>0)setZoom(pinchStart.zoom*(d/pinchStart.distance));
+  return;
+ }
+ if(panStart){panX=panStart.px+(ev.clientX-panStart.x);panY=panStart.py+(ev.clientY-panStart.y);render()}
+ else if(dragFrom){extendToward(cellAt(ev))}
+});
+function endPointer(ev){
+ activePointers.delete(ev.pointerId);
+ if(activePointers.size<2)pinchStart=null;
+ if(panStart){panStart=null;return}
+ if(dragFrom&&activePointers.size===0){extendToward(cellAt(ev));dragFrom=null;render()}
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',endPointer);
+// Pointer cancel is handled alongside pointerup above.
 function setZoom(next){zoom=Math.max(.35,Math.min(2.5,next));document.getElementById('zoomLabel').textContent=Math.round(zoom*100)+'%';render()}
 document.getElementById('zoomIn').addEventListener('click',()=>setZoom(zoom+.15));
 document.getElementById('zoomOut').addEventListener('click',()=>setZoom(zoom-.15));
